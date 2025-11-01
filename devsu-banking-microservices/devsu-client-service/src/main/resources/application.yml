@@ -1,0 +1,8 @@
+spring:
+  profiles:
+    active: prod # Perfil para producción (prod) o desarrollo (dev)
+
+# JWT Configuration (mismo secret que account-service y gateway)
+jwt:
+  secret: ${JWT_SECRET:MySecretKeyForJWTTokenGenerationThatMustBeAtLeast256BitsLongForHS256Algorithm}
+  expiration: ${JWT_EXPIRATION:300000} # 5 minutos en milisegundos

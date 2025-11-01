@@ -1,0 +1,44 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: client-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+  jpa:
+    database-platform: org.hibernate.dialect.MySQL8Dialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+  
+  # Redis Cache Configuration
+  redis:
+    host: ${SPRING_REDIS_HOST:localhost}
+    port: ${SPRING_REDIS_PORT:6379}
+    password: ${SPRING_REDIS_PASSWORD:}
+    timeout: 2000ms
+    lettuce:
+      pool:
+        max-active: 10
+        max-idle: 8
+        min-idle: 2
+        max-wait: 2000ms
+      shutdown-timeout: 100ms
+  
+  cache:
+    type: redis
+    redis:
+      time-to-live: 900000 # 15 minutos default
+      cache-null-values: false
+      use-key-prefix: true
+      key-prefix: "client-service:"
+logging:
+  level:
+    com.banking: INFO
+    org.springframework.web: INFO

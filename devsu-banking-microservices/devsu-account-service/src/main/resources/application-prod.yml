@@ -1,0 +1,86 @@
+server:
+  port: 8082
+spring:
+  application:
+    name: account-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+  jpa:
+    database-platform: org.hibernate.dialect.MySQL8Dialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        # Optimización de queries
+        jdbc:
+          batch_size: 20
+        order_inserts: true
+        order_updates: true
+        # Cache de segundo nivel (opcional)
+        cache:
+          use_second_level_cache: false
+          use_query_cache: false
+        # Lazy loading optimization
+        enable_lazy_load_no_trans: false
+  
+  # Redis Cache Configuration
+  redis:
+    host: ${SPRING_REDIS_HOST:localhost}
+    port: ${SPRING_REDIS_PORT:6379}
+    password: ${SPRING_REDIS_PASSWORD:}
+    timeout: 2000ms
+    lettuce:
+      pool:
+        max-active: 10
+        max-idle: 8
+        min-idle: 2
+        max-wait: 2000ms
+      shutdown-timeout: 100ms
+  
+  cache:
+    type: redis
+    redis:
+      time-to-live: 600000 # 10 minutos default
+      cache-null-values: false
+      use-key-prefix: true
+      key-prefix: "account-service:"
+microservices:
+  client-service:
+    url: http://devsu-client-service:8081  # Llamada directa entre microservicios (red interna Docker)
+    
+# Resilience4j Configuration
+resilience4j:
+  circuitbreaker:
+    instances:
+      clientService:
+        registerHealthIndicator: true
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        waitDurationInOpenState: 5s
+        failureRateThreshold: 50
+        eventConsumerBufferSize: 10
+  retry:
+    instances:
+      clientService:
+        maxAttempts: 3
+        waitDuration: 1s
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
+
+# JWT Configuration
+jwt:
+  secret: mySecretKeyForBankingMicroservicesDevsuTechnicalTestMustBe256BitsLong
+  expiration: 300000 # 5 minutos (300000 ms)
+        
+logging:
+  level:
+    com.banking: INFO
+    org.springframework.web: INFO
+

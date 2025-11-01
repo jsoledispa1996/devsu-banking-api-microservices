@@ -1,0 +1,65 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gateway-service
+  cloud:
+    gateway:
+      routes:
+        # Client Service Routes
+        - id: client-service
+          uri: http://devsu-client-service:8081
+          predicates:
+            - Path=/api/clientes/**
+          filters:
+            - name: AuthenticationFilter
+        
+        # Account Service Routes (auth ahora manejado localmente en gateway)
+        - id: account-service-cuentas
+          uri: http://devsu-account-service:8082
+          predicates:
+            - Path=/api/cuentas/**
+          filters:
+            - name: AuthenticationFilter
+        
+        - id: account-service-movimientos
+          uri: http://devsu-account-service:8082
+          predicates:
+            - Path=/api/movimientos/**
+          filters:
+            - name: AuthenticationFilter
+        
+        - id: account-service-reportes
+          uri: http://devsu-account-service:8082
+          predicates:
+            - Path=/api/reportes/**
+          filters:
+            - name: AuthenticationFilter
+      
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: "*"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            exposedHeaders:
+              - Authorization
+            maxAge: 3600
+
+# JWT Configuration
+jwt:
+  secret: mySecretKeyForBankingMicroservicesDevsuTechnicalTestMustBe256BitsLong
+  expiration: 300000  # 5 minutos (300000 ms)
+
+# Logging
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+    com.devsu.banking: INFO
+

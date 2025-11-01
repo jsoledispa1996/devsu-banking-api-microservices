@@ -1,0 +1,45 @@
+server:
+  port: 8082
+spring:
+  application:
+    name: account-service
+  datasource:
+    url: jdbc:mysql://localhost:3306/accountdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: banking
+    password: bankingpass
+  jpa:
+    database-platform: org.hibernate.dialect.MySQL8Dialect
+    hibernate:
+      ddl-auto: none
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+  
+  # Redis Cache Configuration (desarrollo)
+  redis:
+    host: localhost
+    port: 6379
+    timeout: 2000ms
+    lettuce:
+      pool:
+        max-active: 10
+        max-idle: 8
+        min-idle: 2
+  
+  cache:
+    type: redis
+    redis:
+      time-to-live: 600000 # 10 minutos
+      cache-null-values: false
+      use-key-prefix: true
+      key-prefix: "account-service:"
+microservices:
+  client-service:
+    url: http://localhost:8081  # Llamada directa entre microservicios (comunicación interna)
+logging:
+  level:
+    com.devsu.bancking.account: DEBUG
+    org.springframework.web: DEBUG
+    org.springframework.security: DEBUG

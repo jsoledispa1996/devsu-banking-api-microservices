@@ -1,0 +1,124 @@
+name: devsu-banking
+version: '3.8'
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mysql-devsu-banking
+    networks:
+      - banking-network
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./BaseDatos/accountdb.sql:/docker-entrypoint-initdb.d/accountdb.sql
+      - ./BaseDatos/clientdb.sql:/docker-entrypoint-initdb.d/clientdb.sql
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis-devsu-banking
+    networks:
+      - banking-network
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+
+  devsu-account-service:
+    build:
+      context: ./devsu-banking-microservices
+      dockerfile: devsu-account-service/Dockerfile
+    container_name: devsu-account-service
+    networks:
+      - banking-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:-MySecretKeyForJWTTokenGenerationThatMustBeAtLeast256BitsLongForHS256Algorithm}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-300000}
+      SPRING_REDIS_HOST: redis
+      SPRING_REDIS_PORT: 6379
+    # Puerto interno 8082 - Solo accesible dentro de la red Docker (no expuesto al host)
+    expose:
+      - "8082"
+    # NOTA: Puerto 8082 NO expuesto públicamente por seguridad
+    # Acceder solo a través del gateway (puerto 8080)
+
+  devsu-client-service:
+    build:
+      context: ./devsu-banking-microservices
+      dockerfile: devsu-client-service/Dockerfile
+    container_name: devsu-client-service
+    networks:
+      - banking-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/clientdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:-MySecretKeyForJWTTokenGenerationThatMustBeAtLeast256BitsLongForHS256Algorithm}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-300000}
+      SPRING_REDIS_HOST: redis
+      SPRING_REDIS_PORT: 6379
+    # Puerto interno 8081 - Solo accesible dentro de la red Docker (no expuesto al host)
+    expose:
+      - "8081"
+    # NOTA: Puerto 8081 NO expuesto públicamente por seguridad
+    # Acceder solo a través del gateway (puerto 8080)
+
+  devsu-gateway-service:
+    build:
+      context: ./devsu-banking-microservices
+      dockerfile: devsu-gateway-service/Dockerfile
+    container_name: devsu-gateway-service
+    networks:
+      - banking-network
+    depends_on:
+      - devsu-client-service
+      - devsu-account-service
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      JWT_SECRET: ${JWT_SECRET:-MySecretKeyForJWTTokenGenerationThatMustBeAtLeast256BitsLongForHS256Algorithm}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-300000}
+    ports:
+      - "8080:8080"
+
+volumes:
+  mysql-data:
+    driver: local
+  redis-data:
+    driver: local
+
+networks:
+  banking-network:
+    driver: bridge
